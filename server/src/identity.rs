@@ -92,8 +92,8 @@ const UNREACHABLE: &str = "The sign-in could not be checked right now. Try again
 
 enum Seen {
     Asking,
-    /// Redeemed for this license.
-    Used(String),
+    /// Redeemed.
+    Used,
     Refused(String),
     Outage(u64),
 }
@@ -151,7 +151,7 @@ impl Identity {
                     self.log.push(format!("identity: license:{license} is discord:{discord}"));
                     self.until.insert(license.clone(), now + GRACE_MS);
                     self.known.lock().unwrap().insert(license.clone(), discord);
-                    self.tickets.insert(ticket, Seen::Used(license));
+                    self.tickets.insert(ticket, Seen::Used);
                 }
                 Answer::Refused(reason) => {
                     self.log.push(format!("identity: license:{license} refused: {reason}"));
@@ -192,7 +192,7 @@ impl Identity {
         match self.tickets.get(ticket) {
             Some(Seen::Asking) => return Gate::Wait,
             // Used up: good only as far as what it confirmed still is (never for another license).
-            Some(Seen::Used(_)) => return if self.confirmed(license, now) { Gate::Pass } else { without(SIGN_IN) },
+            Some(Seen::Used) => return if self.confirmed(license, now) { Gate::Pass } else { without(SIGN_IN) },
             Some(Seen::Refused(reason)) => {
                 let reason = reason.clone();
                 return without(&reason);

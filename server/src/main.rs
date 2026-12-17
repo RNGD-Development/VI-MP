@@ -453,6 +453,8 @@ fn load_resources(o: &Opts, core: &mut Core, public: &mut Vec<(String, String)>)
             public.retain(|(k, _)| k != "vimp_identity_url");
             public.push(("vimp_identity_url".into(), url));
         }
+        public.retain(|(k, _)| k != "vimp_identity");
+        public.push(("vimp_identity".into(), if mode == vimp_server::identity::Mode::Required { "required" } else { "optional" }.into()));
         log(&format!("identity: {} (tickets are redeemed with the portal)", convar("vimp_identity")));
     }
     core.identity = vimp_server::identity::Identity::new(identity);
