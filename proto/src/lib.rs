@@ -1199,6 +1199,15 @@ impl Msg {
         b
     }
 
+    /// `hello_with_version` and then the per-server key (length 0: none) and the sign-in ticket
+    /// (docs/IDENTITY-PROVIDER.md), as vimp.asi sends them.
+    pub fn hello_with_ticket(name: &str, key: &str, password: &str, session: u64, version: &str, server_key: &str, ticket: &str) -> Vec<u8> {
+        let mut b = Self::hello_with_server_key(name, key, password, session, version, server_key);
+        b.push(ticket.len().min(64) as u8);
+        b.extend_from_slice(&ticket.as_bytes()[..ticket.len().min(64)]);
+        b
+    }
+
     /// The per-server key a HELLO may carry after the client's version (server_keys=1, docs/SERVER-KEYS.md): 16 to
     /// 64 letters and digits, as the install's key. Older clients send none; older servers do not read so far.
     pub fn hello_server_key(b: &[u8]) -> Option<String> {
@@ -2192,6 +2201,15 @@ mod tests {
         assert_eq!(crate::Msg::hello_server_key(&h).as_deref(), Some(k));
         assert_eq!(crate::Msg::hello_server_key(&crate::Msg::hello_with_version("Ana", "", "", 9, "0.3.1")), None);
         assert_eq!(crate::Msg::hello_server_key(&crate::Msg::hello_with_server_key("Ana", "", "", 9, "0.3.2", "short")), None);
+        // A sign-in ticket after it, with a server key or with none (length 0).
+        let t = "fedcba9876543210fedcba9876543210";
+        for sk in [k, ""] {
+            let h = crate::Msg::hello_with_ticket("Ana", "install0123456789", "pw", 9, "0.3.2", sk, t);
+            assert_eq!(crate::Msg::hello_ticket(&h).as_deref(), Some(t));
+            assert_eq!(crate::Msg::hello_server_key(&h).as_deref(), Some(sk).filter(|s| !s.is_empty()));
+            assert_eq!(crate::Msg::hello_key(&h).as_deref(), Some("install0123456789"));
+        }
+        assert_eq!(crate::Msg::hello_ticket(&h), None);
     }
 
     use super::*;
