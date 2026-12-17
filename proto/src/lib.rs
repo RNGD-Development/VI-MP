@@ -1215,6 +1215,23 @@ impl Msg {
         Some(String::from_utf8_lossy(key).into_owned())
     }
 
+    /// The sign-in ticket a HELLO may carry after the per-server key (docs/IDENTITY-PROVIDER.md): 16 to 64 letters
+    /// and digits. A game with a ticket and no server key says a key of length 0 before it.
+    pub fn hello_ticket(b: &[u8]) -> Option<String> {
+        Self::hello_session(b)?;
+        let at = 6 + *b.get(5)? as usize;
+        let at = at + 1 + *b.get(at)? as usize;
+        let at = at + 1 + *b.get(at)? as usize + 8;
+        let at = at + 1 + *b.get(at)? as usize;
+        let at = at + 1 + *b.get(at)? as usize;
+        let n = *b.get(at)? as usize;
+        let ticket = b.get(at + 1..at + 1 + n)?;
+        if !(16..=64).contains(&n) || !ticket.iter().all(|c| c.is_ascii_alphanumeric()) {
+            return None;
+        }
+        Some(String::from_utf8_lossy(ticket).into_owned())
+    }
+
     /// The client's version a HELLO carries after the session number, if any (clients before 0.2.9-beta.2 send none).
     pub fn hello_client_version(b: &[u8]) -> Option<String> {
         Self::hello_session(b)?;
